@@ -1,0 +1,21 @@
+# 运行时数据：含访问令牌和你的任务记录，绝不入库
+server/data/
+
+# 视频中间帧（渲染时会有几百 MB）
+video/frames/
+
+# 依赖与构建产物
+web/node_modules/
+web/dist/
+
+# Blender 备份文件
+*.blend1
+
+# Python 编译缓存
+__pycache__/
+*.pyc
+
+# 系统垃圾文件
+*.stackdump
+Thumbs.db
+Desktop.ini
