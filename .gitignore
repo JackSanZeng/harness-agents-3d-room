@@ -11,6 +11,9 @@ web/dist/
 # Blender 备份文件
 *.blend1
 
+# 开发机环境备忘：内含机器名和内网信息，只留本地
+ENVIRONMENT.md
+
 # Python 编译缓存
 __pycache__/
 *.pyc
