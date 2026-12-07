@@ -1,7 +1,6 @@
 # AI 之家（Agents House）
 
 一栋三维小房子，16 个 AI coding agent（Claude Code、Codex、ZCode、Antigravity、OpenClaw、Hermes、Pi CLI……）在里面各就各位地干活。
-户型、家具、角色均为演示虚构，与任何真实住宅无关。
 
 ![总览](docs/shot-overview.png)
 
@@ -89,6 +88,8 @@ ENVIRONMENT.md           开发机的环境备忘（路径陷阱、已知问题�
 在本目录打开命令行：
 
 ```bat
+:: 下面假定 Blender 装在 D:\Programs\Blender、Node 在 D:\program files\nodejs；
+:: 换成你自己的路径（或把两者加入 PATH 后直接写 blender / node）。
 set PATH=D:\program files\nodejs;%PATH%
 
 :: 1. 重建模型：两个 .blend、两张渲染图、三份网页模型
@@ -119,11 +120,6 @@ ffmpeg -framerate 24 -i video\frames\%04d.png -c:v libx264 -pix_fmt yuv420p -crf
 
 `web/dist/` 是纯静态文件，上传到任意静态空间即可（GitHub Pages、Vercel、OSS、自己的服务器）。
 静态部署后没有控制服务，只能看不能操作；要保留操作能力，让控制服务跑在你能访问到的机器上，**别把令牌放进公开网址**。
-
-## Git
-
-本地仓库分支 `main`。`.gitignore` 排除了令牌和任务记录（`server/data/`）、依赖和构建产物、视频中间帧。
-**推到公开仓库前先删 `ENVIRONMENT.md`**——它是开发机的环境备忘，没有密码但属于内网信息。
 
 ## 已知限制
 
