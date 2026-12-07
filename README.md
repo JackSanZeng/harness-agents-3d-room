@@ -1,56 +1,67 @@
-# AI 之家
+# AI 之家（Agents House）
 
-我家的三维户型，加上客厅两台电脑和书房这台 HP 上的 AI 机器人工作现场。
+一栋三维小房子，16 个 AI coding agent（Claude Code、Codex、ZCode、Antigravity、OpenClaw、Hermes、Pi CLI……）在里面各就各位地干活。
+户型、家具、角色均为演示虚构，与任何真实住宅无关。
 
-模型由 Blender 脚本参数化生成，同一条流水线出两样东西，用来对比效果：
+![总览](docs/shot-overview.png)
 
-- **视频**（路线一）：Blender 直接渲染成 MP4，只能看，不能交互
-- **网页**（路线二）：导出 glb 模型，Three.js 实时播放，能旋转、点击、派任务
+同一套 Blender 脚本产出两条线，用来对比效果：
 
-网页这一版接上了一个**本机控制服务**，所以它不只是一个展示：点电脑、点机器人、点大屏都能真的做事。
+- **视频**（路线一）：Blender 直接渲染 MP4，只能看，不能交互
+- **网页**（路线二）：导出 glb，Three.js 实时播放，能旋转、点击、派任务——接上本机控制服务后，点机器人是真的能把任务派出去的
+
+## 效果预览
+
+| | |
+|---|---|
+| ![剖切视图](renders/02_cutaway_sw.png) | ![户型俯视](renders/01_plan_top.png) |
+| 剖切视图（Blender 渲染） | 户型俯视 |
+| ![工位近景](docs/shot-study.png) | ![完整房屋](docs/shot-full.png) |
+| 工位近景（网页） | 完整房屋模式，朝镜头的墙自动变透明 |
+| ![机器人面板](docs/shot-agent.png) | ![任务看板](docs/shot-tasks.png) |
+| 点机器人：打开界面 / 派任务 | 任务看板：改派、优先级、实时输出 |
+
+视频在 `video/ai-house-blender.mp4`（12 秒，1080p），8 帧拼图见 `video/contact-sheet.png`。
 
 ## 怎么用
 
-双击项目里的 **`start-control.cmd`**。它会先构建网页（第一次会装依赖），然后启动控制服务并自动打开浏览器。
-关掉那个黑色命令行窗口，控制服务就停了。
+双击 **`start-control.cmd`**：装依赖（首次）→ 构建网页 → 启动控制服务 → 自动打开浏览器。
+关掉那个黑色命令行窗口，服务就停了。
 
-打开的网址里带一串令牌（`?k=...`），浏览器会记住它。**这个网址不要发给别人**：它能让人通过这个网页在这台电脑上打开 AI 的应用、执行任务。
+网址里带一串令牌（`?k=...`），浏览器会记住它。**这个网址不要发给别人**：它等于“允许通过这个网页在这台电脑上打开 AI 应用、执行任务”。
 
 网页地址：`http://127.0.0.1:8787/`
 
-### 能做什么
+### 交互入口
 
 | 点哪里 | 会发生什么 |
 |---|---|
-| 电脑（桌子、电脑本体） | 打开那台电脑的面板，列出上面的 AI、状态，以及「打开界面」按钮 |
-| AI 机器人 | 打开它的操作面板：可以打开它自己的界面，也可以直接给它派任务 |
-| 总览大屏 | 打开任务看板：新建、改派、改优先级、排序、删除、执行、停止 |
+| 电脑（桌子、电脑本体） | 打开这台电脑的面板：上面的 AI、状态、「打开界面」按钮 |
+| AI 机器人 | 打开操作面板：打开它自己的界面，或直接派任务 |
+| 总览大屏 | 任务看板：新建、改派、优先级、排序、删除、执行、停止 |
 
-顶部栏：左边三个视角按钮（总览 / 客厅工位 / 书房），其余房间收在「房间」下拉框里；
-右边三个图标按钮依次是任务看板、剖切/完整房屋（朝镜头的墙自动变透明）、标签开关。
+顶部栏：三个常用视角按钮，其余房间收在「房间」下拉框；右边三个图标按钮是任务看板、剖切/完整房屋、标签开关。
 
-### 三台电脑
+### 场景里的三台电脑
 
-| 电脑 | 位置 | 能操作吗 |
+| 电脑 | 能操作吗 |
+|---|---|
+| 两台演示机 | 不能。远程通道还没接，机器人自己随机表演 |
+| 本机那台 | 能。它就是运行这个网页的电脑，8 个 agent 都可以真的派任务 |
+
+### 本机 8 个 AI（默认配置，可在 `web/shared/agents.mjs` 里改）
+
+| AI | 打开界面 | 派任务（无界面执行） |
 |---|---|---|
-| Mac mini | 客厅 | 不能。远程通道还没接，网页里只能看 |
-| ThinkBook | 客厅 | 不能，同上 |
-| HP 办公电脑 | 书房 | 能。它就是运行这个网页的电脑 |
+| Codex | `codex app` | `codex exec` |
+| ZCode | `zcode://` 唤起 | 无命令行入口，只能打开界面 |
+| Antigravity | `antigravity://` 唤起 | 同上 |
+| OpenClaw | `openclaw dashboard` | `openclaw agent` |
+| Hermes | 新开终端窗口 | `hermes -z` |
+| Pi CLI | 新开终端窗口 | `pi --print` |
+| Claude Code / Claude CLI | — | 默认标为「不可用」，想启用删掉配置里的 `off` 字段 |
 
-### HP 上这 8 个 AI 各自能做什么
-
-| AI | 打开界面 | 派任务（不带界面执行） |
-|---|---|---|
-| Codex | `codex app` 打开桌面应用 | `codex exec` |
-| ZCode | 用 `zcode://` 唤起 | 没有命令行入口，只能打开界面 |
-| Antigravity | 用 `antigravity://` 唤起 | 同上 |
-| OpenClaw | `openclaw dashboard` 打开控制台 | `openclaw agent` |
-| Hermes | 新开一个终端窗口 | `hermes -z` |
-| Pi CLI | 新开一个终端窗口 | `pi --print` |
-| Claude Code | — | 按你的说明，Claude 现在用不了，网页里标为「不可用」 |
-
-派任务时默认**只读**：AI 可以读文件、搜索、看代码，但不能改。要让它能改文件，勾上「允许改文件」。
-工作目录留空的话，每个 AI 会在 `用户目录\AI任务\` 下有自己的一间。
+派任务默认**只读**；勾上「允许改文件」它才能写。工作目录留空时，每个 AI 在 `用户目录\AI任务\` 下有自己的一间。
 
 ## 目录
 
@@ -66,8 +77,9 @@ web/shared/agents.mjs    电脑和 AI 的清单（网页和服务共用这一份
 web/src/main.js          三维场景、镜头、标签、拾取
 web/src/panels.js        右侧面板：总览 / 电脑 / AI 操作 / 任务看板
 web/src/api.js           和控制服务通信
+docs/                    README 用的截图
 tools/glb_info.py        查看导出的 glb 里有什么
-ENVIRONMENT.md           这台电脑的环境备忘（路径陷阱、已知问题）
+ENVIRONMENT.md           开发机的环境备忘（路径陷阱、已知问题）
 ```
 
 运行时数据在 `server/data/`（令牌、任务记录），已列入 `.gitignore`，不进仓库。
@@ -79,7 +91,7 @@ ENVIRONMENT.md           这台电脑的环境备忘（路径陷阱、已知问�
 ```bat
 set PATH=D:\program files\nodejs;%PATH%
 
-:: 1. 重建模型：两个 .blend、两张预览图、三份网页模型
+:: 1. 重建模型：两个 .blend、两张渲染图、三份网页模型
 "D:\Programs\Blender\blender.exe" --gpu-backend opengl -b --factory-startup --python blender\build_house.py -- --view all --save ai-house.blend --save-cut ai-house-cutaway.blend --glb-dir web/public/models
 
 :: 2. 网页：构建
@@ -90,38 +102,31 @@ cd web && npm run build && cd ..
 ffmpeg -framerate 24 -i video\frames\%04d.png -c:v libx264 -pix_fmt yuv420p -crf 18 video\ai-house-blender.mp4
 ```
 
-`--gpu-backend opengl` 不能省：这台机器上 Blender 5.3 默认的 Vulkan 后端一渲染就崩溃。
-
-只渲染几帧检查镜头：把第 3 步换成 `--video video --frames 1,144,288`。
+`--gpu-backend opengl` 不能省：Blender 5.3 默认的 Vulkan 后端在部分机器上一渲染就崩。
+只渲几帧检查镜头：把第 3 步换成 `--video video --frames 1,144,288`。
 
 ## 改内容
 
 | 想改什么 | 改哪里 |
 |---|---|
 | 户型尺寸、门窗位置、家具 | `blender/build_house.py` 顶部的「户型」一段和 `furniture()` |
-| 哪些 AI、在哪台电脑上、主题色、能不能用 | `web/shared/agents.mjs`（Blender 脚本里的 `AGENTS` 要同步改名字和颜色） |
+| 哪些 AI、在哪台电脑上、主题色、能不能用 | `web/shared/agents.mjs`（Blender 脚本里的 `AGENTS` 同步改名字和颜色） |
 | 机器人的动作 | `blender/build_house.py` 里的 `bot_pose()` |
 | 镜头运动 | `blender/build_house.py` 里的 `animate_camera()` |
 | 某个 AI 怎么启动、怎么执行任务 | `server/adapters.mjs` |
-| 网页上每个 AI 的任务说明 | `web/shared/agents.mjs` 里的 `demoTask` |
 
 ## 部署到网上
 
-`web/dist/` 是纯静态文件，不需要后端，上传到任意静态空间即可（GitHub Pages、Vercel、阿里云 OSS、自己的服务器都行）。地址用相对路径，放在子目录下也能用。
-
-**注意**：静态部署后就没有控制服务了，只能看不能操作。要保留操作能力，就得让控制服务跑在某台能被你访问到的机器上，并且**不要**把令牌放进公开的网址里。
-
-## 目前是占位、等你确认的
-
-- 户型是按文字描述估的尺寸，不是真实比例
-- 书房里 HP 电脑摆在靠窗一侧、两排机器人面朝南（这样从镜头方向能看到脸）
-- 客厅两台电脑和机器人是演示状态，会自己随机地工作、庆祝
-- HP 上的 AI 状态跟着真实任务走：没有任务时是「空闲」
-- 家里两台电脑的远程通道（ToDesk 那条路）还没接
-- 视频还是旧版本渲染的（只有客厅那 8 个机器人），重渲需要约 6 分钟，建议内存宽裕时单独跑
+`web/dist/` 是纯静态文件，上传到任意静态空间即可（GitHub Pages、Vercel、OSS、自己的服务器）。
+静态部署后没有控制服务，只能看不能操作；要保留操作能力，让控制服务跑在你能访问到的机器上，**别把令牌放进公开网址**。
 
 ## Git
 
-本地仓库已建好（分支 `main`）。`.gitignore` 排除了：令牌和任务记录（`server/data/`）、
-依赖和构建产物、Blender 备份、视频中间帧。**推到公开仓库前先删 `ENVIRONMENT.md`**——
-里面有这台机器的电脑名和软件清单，没有密码但属于内网信息。
+本地仓库分支 `main`。`.gitignore` 排除了令牌和任务记录（`server/data/`）、依赖和构建产物、视频中间帧。
+**推到公开仓库前先删 `ENVIRONMENT.md`**——它是开发机的环境备忘，没有密码但属于内网信息。
+
+## 已知限制
+
+- 场景布局是演示用的虚构户型，不是真实比例
+- 两台演示机上的机器人是随机表演；本机 AI 的状态跟着真实任务走
+- 视频还是早期版本渲染的（工位机器人数量比现在少），重渲约 6 分钟，建议内存宽裕时单独跑
