@@ -636,7 +636,7 @@ def furniture():
     rng = random.Random(11)
     tall = lambda h: min(h, WALL_H - 0.05)      # 剖切预览时，高家具跟着墙一起压低
 
-    # ---- 小书房：HP 办公电脑，两排各 4 个机器人，都面朝南
+    # ---- 小书房：台式电脑，两排各 4 个机器人，都面朝南
     bb("study_zone", (0.12, 1.95, 2.33, 4.58), 0, 0.012, M.rug_zone)
     mark_computer(table("desk_hp1", (0.14, 3.6, 2.31, 4.2), 0.46), "hp")
     mark_computer(table("desk_hp2", (0.14, 2.2, 2.31, 2.8), 0.46), "hp")
@@ -725,7 +725,7 @@ def furniture():
         C(f"stool_{key}", x, y + 0.03, 0, 0.12, 0.34, M.dark)
         bb(f"keyboard_{key}", (x - 0.13, y - 0.67, x + 0.13, y - 0.46), 0.46, 0.475, M.dark)
     for kind, text, x, y, z in (("mac", "Mac mini", 4.8, -0.73, 0.56), ("think", "ThinkBook", 6.92, -0.73, 0.56),
-                                ("hp", "HP 办公电脑", 2.03, 1.5, 1.12)):
+                                ("hp", "台式电脑", 2.03, 1.5, 1.12)):
         o = empty(f"Tag_{kind}", (x, y, z), C_BOTS, size=0.05)
         o["label"], o["kind"] = text, "machine"
 
@@ -1208,7 +1208,7 @@ def add_name_tags():
     for i, agent in enumerate(AGENTS):
         x, y = bot_spot(i)
         text_obj(f"NameTag_{agent[0]}", agent[1], x, y - 0.04, 1.0 + 0.13 * (i % 2), 0.085, M.label, rot=rot, font_path=FONT_TAG)
-    for text, x, y, z in (("Mac mini", 4.8, -1.07, 0.6), ("ThinkBook", 6.92, -1.07, 0.6), ("HP", 2.03, 1.43, 1.05)):
+    for text, x, y, z in (("Mac mini", 4.8, -1.07, 0.6), ("ThinkBook", 6.92, -1.07, 0.6), ("台式机", 2.03, 1.43, 1.05)):
         text_obj(f"NameTag_{text}", text, x, y, z, 0.1, M.label, rot=rot, font_path=FONT_TAG)
 
 

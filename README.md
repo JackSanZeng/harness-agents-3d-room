@@ -1,22 +1,31 @@
 # AI House · AI 之家
 
-<p align="center">
-  <a href="#license"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
+<p align="left">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/blender-5.3-orange.svg" alt="Blender 5.3" />
   <img src="https://img.shields.io/badge/three.js-r187-blue.svg" alt="Three.js" />
   <img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg" alt="Node >= 18" />
 </p>
 
-<p align="center">
-  <img src="docs/demo.gif" width="820" alt="AI House live demo" />
-</p>
+English · [中文](README.zh-CN.md)
+
+## Live demos
+
+<p align="center"><img src="docs/demo.gif" width="820" alt="The house, live" /></p>
+<p align="center"><i>The house, live — agents at their desks, states and dashboard updating in real time.</i></p>
+
+<p align="center"><img src="docs/demo-dispatch.gif" width="820" alt="Click a robot to dispatch" /></p>
+<p align="center"><i>Click a robot to dispatch a real task to that agent.</i></p>
+
+<p align="center"><img src="docs/demo-board.gif" width="820" alt="Dispatch from the task board" /></p>
+<p align="center"><i>Or dispatch from the task board — the robot starts working the moment you hit run.</i></p>
+
+## About
 
 **AI House** is a tiny 3D house where 16 AI coding agents — Claude Code, Codex, ZCode, Antigravity, OpenClaw, Hermes, Pi CLI — sit at their desks, typing away.
 Everything is procedural: one Python script builds the house, the furniture, the robots and their animations in Blender, exports glTF for a Three.js web viewer, and even renders a trailer. A small Node.js service turns the page into a real control panel: click a robot and dispatch an actual coding task.
 
-一个业余玩具项目：把 16 个 AI coding agent 塞进一栋三维小房子里。Blender 参数化建模，Three.js 实时渲染，Node 控制服务负责把任务真正派下去。
-
-[English](#features) · [中文](#中文说明)
+一个业余玩具项目：把 16 个 AI coding agent 塞进一栋三维小房子里。Blender 参数化建模，Three.js 实时渲染，Node 控制服务负责把任务真正派下去。中文文档见 [README.zh-CN.md](README.zh-CN.md)。
 
 ## Features
 
@@ -28,10 +37,6 @@ Everything is procedural: one Python script builds the house, the furniture, the
 - 🎬 **One pipeline, two outputs** — the same build renders an MP4 trailer and publishes the interactive page
 
 ## Screenshots
-
-![Dispatch demo](docs/demo-dispatch.gif)
-
-*Clicking a robot to dispatch a real task · 点击机器人，直接派发任务*
 
 | | |
 |---|---|
@@ -126,25 +131,3 @@ Issues and PRs welcome. For big changes (new adapters, scene layout) please open
 ## License
 
 [MIT](LICENSE) © 2026 JackSanZeng
-
----
-
-## 中文说明
-
-一栋三维小房子，16 个 AI coding agent 在里面各就各位地干活。业余玩具项目，Blender 参数化建模 + Three.js + 一个小 Node 服务。
-
-**快速开始**：装好 [Blender ≥ 5.3](https://www.blender.org/) 和 [Node ≥ 18](https://nodejs.org/)，然后：
-
-```bat
-start-control.cmd
-```
-
-首次运行会装依赖、构建网页，然后启动控制服务并打开浏览器。点机器人可以打开它的界面，或直接给它派任务——任务由本机控制服务以无界面方式真实执行（默认只读沙箱），输出实时流回页面。
-
-**交互**：点电脑看它上面的 AI；点机器人进操作面板；点大屏进任务看板（新建 / 改派 / 优先级 / 停止）。顶部按钮切换视角、剖切视图和标签。
-
-**改配置**：[`web/shared/agents.mjs`](web/shared/agents.mjs) 一份清单管所有电脑和 agent；每个 agent 怎么启动、怎么无界面执行写在 [`server/adapters.mjs`](server/adapters.mjs)。改动后重新构建即可。
-
-**重新生成场景**：见上文 *Regenerating assets*，一条脚本出 `.blend`、渲染图、glb 和 MP4。
-
-**已知限制**：另外两台电脑目前是演示模式（机器人随机表演）；渲染的视频还是旧场景；GIF 演示约 8MB，首次加载稍慢。

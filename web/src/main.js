@@ -335,7 +335,7 @@ function drawDashboard() {
   const total = agents.reduce((s, a) => s + a.done, 0);
   g.fillText(`${busy} 个执行任务中 · 累计完成 ${total}`, W - 26, 40);
   g.textAlign = 'left';
-  // 左边一列是客厅两台电脑，右边一列是书房的 HP
+  // 左边一列是客厅两台电脑，右边一列是书房的台式机
   const columns = [
     ['mac', 'think'].flatMap((m) => Object.entries(AGENTS).filter(([, a]) => a.machine === m)),
     Object.entries(AGENTS).filter(([, a]) => a.machine === 'hp'),

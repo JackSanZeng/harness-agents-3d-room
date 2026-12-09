@@ -4,7 +4,7 @@
 export const MACHINES = {
   mac: { name: 'Mac mini', place: '客厅', local: false, note: '配置较低' },
   think: { name: 'ThinkBook', place: '客厅', local: false, note: '' },
-  hp: { name: 'HP 办公电脑', place: '书房', local: true, note: '就是现在运行这个网页的电脑' },
+  hp: { name: '台式电脑', place: '书房', local: true, note: '就是现在运行这个网页的电脑' },
 };
 
 // kind：app 桌面应用 / cli 命令行
