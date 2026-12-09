@@ -2,7 +2,9 @@
 
 一栋三维小房子，16 个 AI coding agent（Claude Code、Codex、ZCode、Antigravity、OpenClaw、Hermes、Pi CLI……）在里面各就各位地干活。
 
-![总览](docs/shot-overview.png)
+![网页实机演示](docs/demo.gif)
+
+*网页实机演示：机器人各就各位干活，状态、名牌、大屏实时变化。*
 
 同一套 Blender 脚本产出两条线，用来对比效果：
 
