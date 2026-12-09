@@ -29,6 +29,10 @@ Everything is procedural: one Python script builds the house, the furniture, the
 
 ## Screenshots
 
+![Dispatch demo](docs/demo-dispatch.gif)
+
+*Clicking a robot to dispatch a real task · 点击机器人，直接派发任务*
+
 | | |
 |---|---|
 | ![Cutaway](renders/02_cutaway_sw.png) | ![Floor plan](renders/01_plan_top.png) |
