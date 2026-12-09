@@ -25,7 +25,7 @@
 **AI 之家**是一栋三维小房子，16 个 AI coding agent——Claude Code、Codex、ZCode、Antigravity、OpenClaw、Hermes、Pi CLI——在里面各就各位地干活。
 一切都是程序化生成的：一个 Python 脚本在 Blender 里搭出房子、家具、机器人和它们的动作，导出 glTF 给 Three.js 网页，还能顺手渲染一段宣传片。一个小巧的 Node 服务把页面变成真正的控制台：点一下机器人，就能给它派一个真的编码任务。
 
-业余玩具项目。English docs: [README.md](README.md)。
+English docs: [README.md](README.md)。
 
 ## 特性
 
