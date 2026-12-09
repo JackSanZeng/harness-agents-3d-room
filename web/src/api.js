@@ -1,5 +1,7 @@
 // 网页和本机控制服务（server/server.mjs）之间的通信。
 // 服务只认带令牌的请求；令牌来自启动脚本打开的网址里的 ?k=，第一次访问后记在浏览器里。
+import { t } from './i18n.js';
+
 const TOKEN_KEY = 'ai-house-token';
 const fromUrl = new URLSearchParams(location.search).get('k');
 if (fromUrl) localStorage.setItem(TOKEN_KEY, fromUrl);
@@ -14,13 +16,13 @@ async function call(pathname, body) {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error('连不上控制服务');
+    throw new Error(t('err.cantReach'));
   }
   // 没有控制服务时，静态服务器会把网页本身当作响应返回，所以必须确认拿到的是 JSON
   const isJson = (res.headers.get('content-type') ?? '').includes('application/json');
   const data = isJson ? await res.json().catch(() => ({})) : {};
   if (!res.ok || !isJson) {
-    throw new Error(data.error || (res.status === 401 ? '令牌不对' : '这里没有控制服务'));
+    throw new Error(data.error || (res.status === 401 ? t('err.token') : t('err.noServer')));
   }
   return data;
 }

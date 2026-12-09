@@ -8,14 +8,15 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { AGENTS, MACHINES, ROOMS } from '../shared/agents.mjs';
 import { api, connectEvents } from './api.js';
 import { renderPanel } from './panels.js';
+import { t, getLang, setLang, tServer } from './i18n.js';
 import './style.css';
 
 const FPS = 24;
 const SEGMENTS = { idle: [0, 72], typing: [72, 108], celebrate: [108, 144] }; // 帧范围，对应 Blender 里的 TAKE
 const STATE = {
-  typing: { text: '执行任务中', color: '#2fbf8f', light: 2.2 },
-  idle: { text: '空闲', color: '#98a3b0', light: 0.5 },
-  celebrate: { text: '刚完成一项', color: '#f5b301', light: 4 },
+  typing: { color: '#2fbf8f', light: 2.2 },
+  idle: { color: '#98a3b0', light: 0.5 },
+  celebrate: { color: '#f5b301', light: 4 },
 };
 // 外墙朝向（Blender 坐标）→ 网页坐标里的外法线。完整房屋模式下，朝向镜头的外墙会变透明
 const SIDE_NORMALS = { N: [0, 0, -1], S: [0, 0, 1], E: [1, 0, 0], W: [-1, 0, 0] };
@@ -29,6 +30,9 @@ const MACHINE_VIEWS = {
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const tail = (text, n) => (text.length > n ? `…（前面的省略）\n${text.slice(-n)}` : text);
+const esc = (s = '') =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const machineName = (m) => (getLang() === 'zh' ? m.name : m.nameEn ?? m.name);
 const B = (x, y, z) => new THREE.Vector3(x, z, -y); // Blender 坐标（z 朝上）→ 网页坐标（y 朝上）
 const orbitOffset = (elev, azim, dist) => {
   const e = (elev * Math.PI) / 180;
@@ -46,14 +50,15 @@ const ui = {
   labelBtn: document.getElementById('label-btn'),
   tasksBtn: document.getElementById('tasks-btn'),
   roomSel: document.getElementById('room-sel'),
+  langBtn: document.getElementById('lang-btn'),
+  brand: document.getElementById('brand'),
 };
 
 function fail(err) {
   console.error(err);
   ui.loading.classList.remove('hide');
-  ui.loadingText.textContent = `出错了：${err?.message || err}`;
+  ui.loadingText.textContent = `${t('app.errorPrefix')}${err?.message || err}`;
 }
-
 // ============================================================ 场景基础
 
 const app = document.getElementById('app');
@@ -259,10 +264,11 @@ class Agent {
 
 const statusOf = (key) => {
   const a = agentByKey[key];
-  if (!a) return STATE.idle;
-  if (a.cfg.off) return { text: '不可用', color: '#c07070' };
+  if (!a) return { text: t('status.idle'), color: STATE.idle.color };
+  if (a.cfg.off) return { text: t('status.unavailable'), color: '#c07070' };
   const s = STATE[a.state];
-  return a.mode === 'real' || a.state !== 'typing' ? s : { ...s, text: '演示中' };
+  const text = t(`status.${a.state}`);
+  return a.mode === 'real' || a.state !== 'typing' ? { ...s, text } : { ...s, text: t('status.demo') };
 };
 const doneOf = (key) => agentByKey[key]?.done ?? 0;
 
@@ -328,13 +334,13 @@ function drawDashboard() {
   g.fillRect(0, 0, W, dash.canvas.height);
   g.fillStyle = '#e8f1ff';
   g.font = `700 28px ${font}`;
-  g.fillText('AI 工作台 · 点这里调整任务', 26, 42);
+  g.fillText(t('dash.title'), 26, 42);
   g.font = `500 17px ${font}`;
   g.fillStyle = '#8fb3d9';
   g.textAlign = 'right';
   const busy = agents.filter((a) => a.busy).length;
   const total = agents.reduce((s, a) => s + a.done, 0);
-  g.fillText(`${busy} 个执行任务中 · 累计完成 ${total}`, W - 26, 40);
+  g.fillText(t('dash.busy', { n: busy, m: total }), W - 26, 40);
   g.textAlign = 'left';
   // 左边一列是客厅两台电脑，右边一列是书房的台式机
   const columns = [
@@ -356,7 +362,7 @@ function drawDashboard() {
       g.fillText(cfg.name, x + 20, y);
       g.fillStyle = st.color;
       g.textAlign = 'right';
-      g.fillText(agentByKey[key]?.mode === 'real' ? `${st.text} · ${doneOf(key)}` : `${st.text}（演示）`, x + colWidth, y);
+      g.fillText(agentByKey[key]?.mode === 'real' ? `${st.text} · ${doneOf(key)}` : `${st.text}${t('dash.demoTag')}`, x + colWidth, y);
       g.textAlign = 'left';
     });
   });
@@ -388,8 +394,7 @@ function setMode(full) {
   houseFullRef.visible = full;
   houseCutRef.visible = !full;
   snapWalls = true;
-  ui.modeBtn.textContent = full ? '剖切视图' : '完整房屋';
-  ui.modeBtn.classList.toggle('on', full);
+  ui.modeBtn.classList.toggle('on', full); // 图标按钮：状态用高亮表示，不写字
 }
 
 function updateWalls(dt) {
@@ -486,17 +491,17 @@ const actions = {
     markPanel();
   },
   open: (key) => guard(() => api.open(key), (r) => r.message),
-  dispatch: (id) => guard(() => api.dispatch(id), () => '已经开始执行'),
-  stop: (id) => guard(() => api.stop(id), () => '已经停止'),
+  dispatch: (id) => guard(() => api.dispatch(id), () => t('msg.dispatched')),
+  stop: (id) => guard(() => api.stop(id), () => t('msg.stopped')),
   move: (id, dir) => guard(() => api.moveTask(id, dir)),
   remove: (id) => guard(() => api.deleteTask(id)),
   save: (task) => guard(() => api.saveTask(task).then(() => (view.editing = null))),
   async assign(id, agent) {
-    const t = control.tasks.find((x) => x.id === id);
-    if (t) await guard(() => api.saveTask({ id, title: t.title, prompt: t.prompt, agent, priority: t.priority, dir: t.dir, writable: t.writable }));
+    const tk = control.tasks.find((x) => x.id === id);
+    if (tk) await guard(() => api.saveTask({ id, title: tk.title, prompt: tk.prompt, agent, priority: tk.priority, dir: tk.dir, writable: tk.writable }));
   },
   quickDispatch: (key, task) =>
-    guard(() => api.saveTask({ ...task, agent: key }).then((r) => api.dispatch(r.task.id)), () => '已经派出去，开始执行'),
+    guard(() => api.saveTask({ ...task, agent: key }).then((r) => api.dispatch(r.task.id)), () => t('msg.dispatched')),
 };
 
 const panelCtx = () => ({
@@ -506,7 +511,10 @@ const panelCtx = () => ({
   statusOf,
   doneOf,
   actions,
-  messages: () => (control.error ? `<p class="note bad">${control.error}</p>` : control.info ? `<p class="note ok">${control.info}</p>` : ''),
+  messages: () => {
+    const wrap = (cls, text) => `<p class="note ${cls}">${esc(tServer(text))}</p>`;
+    return (control.error ? wrap('bad', control.error) : '') + (control.info ? wrap('ok', control.info) : '');
+  },
 });
 
 function typingInPanel() {
@@ -521,16 +529,18 @@ function patchLogs() {
 
 // ============================================================ 视角按钮、点击拾取、开关
 
-function buildViews(roomTargets, roomLabels) {
-  // 常用的三处直接放按钮，其余房间收进下拉框
+let viewIndex = {}; // 视角 id → 定义（切语言时重写按钮文字用）
+
+function buildViews(roomTargets) {
+  // 常用的三处直接放按钮，其余房间收进下拉框。labelKey 存 i18n 的 key，切语言时现取现译
   const quick = [
-    { id: 'overview', label: '总览', target: B(6.4, -0.5, 0.4), elev: 50, azim: 225, dist: 20.5 },
-    { id: 'ai', label: '客厅工位', target: B(6.05, -0.75, 0.55), elev: 38, azim: 235, dist: 9.5 },
-    { id: 'study', label: '书房', target: roomTargets.study, elev: 55, azim: 228, dist: 7 },
+    { id: 'overview', labelKey: 'view.overview', target: B(6.4, -0.5, 0.4), elev: 50, azim: 225, dist: 20.5 },
+    { id: 'ai', labelKey: 'view.aiZone', target: B(6.05, -0.75, 0.55), elev: 38, azim: 235, dist: 9.5 },
+    { id: 'study', labelKey: 'room.study', target: roomTargets.study, elev: 55, azim: 228, dist: 7 },
   ];
   const rooms = ROOMS.filter((key) => key !== 'study' && roomTargets[key]).map((key) => ({
     id: key,
-    label: roomLabels[key] ?? key,
+    labelKey: `room.${key}`,
     target: roomTargets[key],
     elev: 55,
     azim: 228,
@@ -538,7 +548,7 @@ function buildViews(roomTargets, roomLabels) {
   }));
   for (const v of quick) {
     const b = document.createElement('button');
-    b.textContent = v.label;
+    b.textContent = t(v.labelKey);
     b.dataset.id = v.id;
     b.addEventListener('click', () => gotoView(v));
     ui.views.append(b);
@@ -546,7 +556,7 @@ function buildViews(roomTargets, roomLabels) {
   for (const v of rooms) {
     const o = document.createElement('option');
     o.value = v.id;
-    o.textContent = v.label;
+    o.textContent = t(v.labelKey);
     ui.roomSel.append(o);
   }
   ui.roomSel.addEventListener('change', () => {
@@ -555,6 +565,7 @@ function buildViews(roomTargets, roomLabels) {
     gotoView(v);
     ui.roomSel.value = '';
   });
+  viewIndex = Object.fromEntries([...quick, ...rooms].map((v) => [v.id, v]));
   return [...quick, ...rooms];
 }
 
@@ -602,6 +613,35 @@ function setupSwitches(houseFull, houseCut) {
     updateLabels();
   });
   ui.tasksBtn.addEventListener('click', () => actions.showTasks());
+  ui.langBtn.addEventListener('click', () => {
+    setLang(getLang() === 'en' ? 'zh' : 'en');
+    applyLang();
+  });
+}
+
+/** 切语言后把所有静态文字重写一遍（面板由 markPanel 重新渲染，大屏由 dash.dirty 重画） */
+function applyLang() {
+  document.documentElement.lang = getLang();
+  document.title = t('app.title');
+  if (ui.brand) ui.brand.textContent = t('app.title');
+  ui.langBtn.textContent = t('app.langName');
+  ui.modeBtn.title = t('tip.mode');
+  ui.labelBtn.title = t('tip.labels');
+  ui.tasksBtn.title = t('tip.tasks');
+  ui.langBtn.title = t('tip.lang');
+  if (ui.roomSel.options[0]) ui.roomSel.options[0].textContent = t('view.rooms');
+  for (const b of ui.views.querySelectorAll('button')) {
+    const v = viewIndex[b.dataset.id];
+    if (v) b.textContent = t(v.labelKey);
+  }
+  for (const o of ui.roomSel.options) {
+    const v = viewIndex[o.value];
+    if (v) o.textContent = t(v.labelKey);
+  }
+  for (const mt of machineTags) mt.element.textContent = t(`machine.${mt.userData.computer}`);
+  for (const rt of roomTags) rt.element.textContent = t(`room.${rt.userData.roomKey}`);
+  dash.dirty = true;
+  markPanel();
 }
 
 let labelsOn = true;
@@ -666,8 +706,9 @@ async function main() {
   });
   botsRoot.traverse((o) => {
     if (o.userData.kind !== 'machine') return;
-    const tag = addLabel('machine-tag', o.userData.label, o.getWorldPosition(new THREE.Vector3()));
-    tag.userData.computer = o.name.slice(4);
+    const machineKey = o.name.slice(4);
+    const tag = addLabel('machine-tag', t(`machine.${machineKey}`), o.getWorldPosition(new THREE.Vector3()));
+    tag.userData.computer = machineKey;
     tag.element.addEventListener('click', () => actions.showComputer(tag.userData.computer));
     machineTags.push(tag);
   });
@@ -678,15 +719,25 @@ async function main() {
       const key = o.name.slice(5);
       roomTargets[key] = o.getWorldPosition(new THREE.Vector3());
       roomLabels[key] = o.userData.label;
-      if (ROOMS.includes(key)) roomTags.push(addLabel('room-label', o.userData.label, roomTargets[key]));
+      if (ROOMS.includes(key)) {
+        const tag = addLabel('room-label', t(`room.${key}`), roomTargets[key]);
+        tag.userData.roomKey = key;
+        roomTags.push(tag);
+      }
     }
   });
 
-  const views = buildViews(roomTargets, roomLabels);
+  const views = buildViews(roomTargets);
+  applyLang();
   setupPicking();
   setupSwitches(full.scene, cut.scene);
 
   const params = new URLSearchParams(location.hash.slice(1));
+  // 网址里带 lang=zh/en 可以临时强制语言（优先于 localStorage）
+  if (params.get('lang')) {
+    setLang(params.get('lang'));
+    applyLang();
+  }
 
   // 控制服务在不在：在就接管任务和本机 AI 的状态，不在就只浏览
   control.available = await api.ping();

@@ -57,6 +57,9 @@ const TOOLS = {
   },
 };
 
+// 哪些执行方式真正支持「允许改文件」的开关（P1：适配器自描述，界面按声明渲染）
+export const WRITABLE_DISPATCHES = new Set(['claude', 'codex', 'pi']);
+
 /** 诊断用：把每种执行方式解析出来的可执行文件列出来，解析不了的给出原因 */
 export function resolveTools() {
   return Object.fromEntries(

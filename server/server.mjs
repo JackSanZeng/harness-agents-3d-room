@@ -8,8 +8,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AGENTS } from '../web/shared/agents.mjs';
-import { openAgent, startRun, killRun } from './adapters.mjs';
+import { AGENTS, MACHINES } from '../web/shared/agents.mjs';
+import { openAgent, startRun, killRun, WRITABLE_DISPATCHES } from './adapters.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(HERE, '..', 'web', 'dist');
@@ -59,13 +59,37 @@ function saveTasks() {
   saveTimer = setTimeout(() => fs.writeFileSync(path.join(DATA, 'tasks.json'), JSON.stringify(tasks, null, 2)), 300);
 }
 
+// 启动对账（P1）：① 服务停止时还在跑的任务，标记为「已中断」；② 给老任务补上排序号
+tasks.forEach((t, i) => {
+  if (t.lastRun?.status === 'running') {
+    t.history = [
+      { status: 'interrupted', startedAt: t.lastRun.startedAt, endedAt: Date.now(), note: '服务重启时仍在执行，已标记为中断' },
+      ...(t.history ?? []),
+    ].slice(0, 5);
+    delete t.lastRun;
+  }
+  if (typeof t.order !== 'number') t.order = i;
+});
+saveTasks();
+
 const runs = new Map(); // runId → { id, taskId, agent, proc, startedAt, output, timer, dirty }
 const listeners = new Set(); // 网页的事件流连接
 
 function snapshot() {
+  // 能力表：本机每个 agent 是否可派发、是否支持写文件（界面按声明渲染，P1）
+  const caps = {};
+  for (const [key, a] of Object.entries(AGENTS)) {
+    if (MACHINES[a.machine]?.local) {
+      caps[key] = {
+        dispatch: !!a.dispatch && !a.off,
+        writable: !!a.dispatch && !a.off && WRITABLE_DISPATCHES.has(a.dispatch),
+      };
+    }
+  }
   return {
     tasks: tasks.map((t) => ({ ...t, running: [...runs.values()].some((r) => r.taskId === t.id) })),
     logs: Object.fromEntries([...runs.values()].map((r) => [r.taskId, tail(r.output, 4000)])),
+    caps,
   };
 }
 function broadcast(message) {
@@ -80,6 +104,7 @@ function finishRun(run, status, note = '') {
   clearTimeout(run.timer);
   const task = tasks.find((t) => t.id === run.taskId);
   if (task) {
+    delete task.lastRun;
     task.history = [{ status, startedAt: run.startedAt, endedAt: Date.now(), note: note || undefined, output: tail(run.output, 20000) }, ...(task.history ?? [])].slice(0, 5);
     task.updatedAt = Date.now();
     saveTasks();
@@ -96,20 +121,35 @@ function dispatchTask(id) {
   if (!agent.dispatch) throw new HttpError(400, `${agent.name} 没有「不带界面执行」的入口，只能打开它的界面手动操作`);
   if ([...runs.values()].some((r) => r.agent === task.agent)) throw new HttpError(409, `${agent.name} 正在执行另一个任务，等它做完再派`);
   if (!task.prompt.trim()) throw new HttpError(400, '任务内容是空的');
+  if (task.prompt.length > 30000 && !['claude', 'codex'].includes(agent.dispatch))
+    throw new HttpError(400, '任务内容超过 3 万字，这个 AI 不支持管道输入，请拆分后再派');
 
-  const dir = task.dir.trim() || path.join(WORK, task.agent);
+  // 工作目录必须是真实存在的目录（P1：不再静默失败在启动阶段）
+  let dir = task.dir.trim();
+  if (dir) {
+    const full = path.resolve(dir);
+    if (!fs.existsSync(full) || !fs.statSync(full).isDirectory()) throw new HttpError(400, `工作目录不存在：${dir}`);
+  } else {
+    dir = path.join(WORK, task.agent);
+  }
   fs.mkdirSync(dir, { recursive: true });
+  // 「允许改文件」只对支持沙箱开关的执行方式生效（P1：不复选框说了不算）
+  const writable = !!task.writable && WRITABLE_DISPATCHES.has(agent.dispatch);
   const run = { id: crypto.randomUUID(), taskId: task.id, agent: task.agent, startedAt: Date.now(), output: '', timer: null, dirty: false };
   run.proc = startRun({
     dispatch: agent.dispatch,
     prompt: task.prompt,
     dir,
-    writable: !!task.writable,
+    writable,
     onOutput: (text) => {
       run.output = (run.output + cleanOutput(text)).slice(-MAX_OUTPUT);
       run.dirty = true;
     },
   });
+  // 运行状态落盘（P1）：服务重启时能识别出「被打断」的任务
+  task.lastRun = { startedAt: run.startedAt, status: 'running' };
+  task.updatedAt = Date.now();
+  saveTasks();
   run.timer = setTimeout(() => {
     killRun(run.proc);
     finishRun(run, 'failed', `超过 ${RUN_TIMEOUT / 60000} 分钟还没结束，已经停止`);
@@ -129,7 +169,7 @@ function saveTask(input) {
   const now = Date.now();
   let task = tasks.find((t) => t.id === input.id);
   if (!task) {
-    task = { id: crypto.randomUUID(), createdAt: now, history: [] };
+    task = { id: crypto.randomUUID(), createdAt: now, history: [], order: tasks.reduce((max, x) => Math.max(max, x.order ?? 0), 0) + 1 };
     tasks.push(task);
   } else if ([...runs.values()].some((r) => r.taskId === task.id)) {
     throw new HttpError(409, '这个任务正在执行，不能修改');
@@ -149,10 +189,16 @@ function saveTask(input) {
 }
 
 function moveTask(id, direction) {
+  // 只在同级优先级的邻居之间交换排序号（P1：手动排序不再被优先级排序悄悄盖掉）
+  const rank = (p) => ({ high: 0, normal: 1, low: 2 })[p ?? 'normal'];
   const i = tasks.findIndex((t) => t.id === id);
-  const j = i + direction;
-  if (i < 0 || j < 0 || j >= tasks.length) return;
-  [tasks[i], tasks[j]] = [tasks[j], tasks[i]];
+  if (i < 0) return;
+  let j = i + direction;
+  while (j >= 0 && j < tasks.length && rank(tasks[j].priority) !== rank(tasks[i].priority)) j += direction;
+  if (j < 0 || j >= tasks.length) return;
+  const a = tasks[i];
+  const b = tasks[j];
+  [a.order, b.order] = [b.order ?? j, a.order ?? i];
   saveTasks();
   broadcastState();
 }

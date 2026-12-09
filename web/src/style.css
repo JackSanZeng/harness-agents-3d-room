@@ -146,6 +146,25 @@ body {
   stroke: #fff;
 }
 
+.lang {
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--paper);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.lang:hover {
+  color: var(--ink);
+}
+
 /* ---------------- 右侧面板 ---------------- */
 .panel {
   top: 62px;

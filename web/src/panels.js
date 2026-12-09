@@ -1,36 +1,43 @@
 // 右侧面板：总览、电脑、AI 操作、任务看板。
 // 原则：少字。能用图标和悬浮提示表达的，就不写成段落。
+// 所有界面文案经 i18n.js 的 t()；服务端返回的消息经 ctx.messages() 里转译。
 import { AGENTS, MACHINES } from '../shared/agents.mjs';
+import { t, getLang } from './i18n.js';
 
 const esc = (s = '') =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clock = (ms) => (ms ? new Date(ms).toTimeString().slice(0, 8) : '');
 const tail = (text, n) => (text.length > n ? `…${text.slice(-n)}` : text);
-const PRIORITY = { high: '高', normal: '中', low: '低' };
 const RANK = { high: 0, normal: 1, low: 2 };
 const lastRun = (task) => task.history?.[0];
+const zh = () => getLang() === 'zh';
+const machineName = (m) => (zh() ? m.name : m.nameEn ?? m.name);
+const machinePlace = (m) => (zh() ? m.place : m.placeEn ?? m.place);
+const machineNote = (m) => (zh() ? m.note : m.noteEn ?? m.note) ?? '';
 
 const note = (text, tone = '') => `<p class="note ${tone}">${esc(text)}</p>`;
-const back = (label = '返回') => `<button class="back" data-act="back">← ${label}</button>`;
+const back = () => `<button class="back" data-act="back">${t('btn.back')}</button>`;
 
-const openLabel = (agent) => (agent.open?.startsWith('terminal:') ? '打开终端' : '打开');
+const openLabel = (agent) => (agent.open?.startsWith('terminal:') ? t('btn.openTerminal') : t('btn.open'));
 
 function taskStatus(task) {
-  if (task.running) return { text: '执行中', color: '#2f6bff' };
+  if (task.running) return { text: t('status.running'), color: '#2f6bff' };
   const run = lastRun(task);
-  if (!run) return { text: '待办', color: '#98a3b0' };
-  return run.status === 'done' ? { text: `完成 ${clock(run.endedAt)}`, color: '#2fbf8f' } : { text: `失败 ${clock(run.endedAt)}`, color: '#e5484d' };
+  if (!run) return { text: t('status.todo'), color: '#98a3b0' };
+  if (run.status === 'done') return { text: t('status.doneAt', { t: clock(run.endedAt) }), color: '#2fbf8f' };
+  if (run.status === 'interrupted') return { text: t('status.interrupted'), color: '#e5953f' };
+  return { text: t('status.failedAt', { t: clock(run.endedAt) }), color: '#e5484d' };
 }
 
 function agentOptions(selected) {
   const groups = {};
   for (const [key, agent] of Object.entries(AGENTS)) (groups[agent.machine] ??= []).push([key, agent]);
   return (
-    '<option value="">未指派</option>' +
+    `<option value="">${esc(t('form.assign') === 'Assign' ? 'Unassigned' : '未指派')}</option>` +
     Object.entries(groups)
       .map(
         ([machine, list]) =>
-          `<optgroup label="${esc(MACHINES[machine].name)}">` +
+          `<optgroup label="${esc(machineName(MACHINES[machine]))}">` +
           list.map(([key, a]) => `<option value="${key}" ${key === selected ? 'selected' : ''}>${esc(a.name)}</option>`).join('') +
           '</optgroup>',
       )
@@ -51,22 +58,36 @@ function collect(form) {
   };
 }
 
-function taskForm(task = {}) {
+const prioLabel = (p) => t(`prio.${p ?? 'normal'}`);
+
+/** 这个 agent 支持写文件吗：看控制服务上报的能力表（P1：适配器自描述） */
+function writableCap(ctx, agentKey) {
+  const a = AGENTS[agentKey];
+  if (!a?.dispatch) return false;
+  return ctx.control.caps?.[agentKey]?.writable ?? false;
+}
+
+function writableField(ctx, agentKey, checked) {
+  if (!writableCap(ctx, agentKey)) return `<label class="check"><input type="checkbox" disabled />${esc(t('form.noEdits'))}</label>`;
+  return `<label class="check"><input type="checkbox" name="writable" ${checked ? 'checked' : ''} />${esc(t('form.allowEdits'))}</label>`;
+}
+
+function taskForm(ctx, task = {}) {
   return `
     <form class="stack" data-form="task">
       <input type="hidden" name="id" value="${esc(task.id ?? '')}" />
-      <input name="title" maxlength="80" placeholder="任务名（可留空）" value="${esc(task.title ?? '')}" />
-      <textarea name="prompt" rows="3" placeholder="要它做什么？" required>${esc(task.prompt ?? '')}</textarea>
+      <input name="title" maxlength="80" placeholder="${esc(t('ph.title'))}" value="${esc(task.title ?? '')}" />
+      <textarea name="prompt" rows="3" placeholder="${esc(t('ph.prompt'))}" required>${esc(task.prompt ?? '')}</textarea>
       <div class="pair">
-        <label>指派<select name="agent">${agentOptions(task.agent)}</select></label>
-        <label>优先级<select name="priority">${Object.entries(PRIORITY)
-          .map(([k, v]) => `<option value="${k}" ${k === (task.priority ?? 'normal') ? 'selected' : ''}>${v}</option>`)
+        <label>${esc(t('form.assign'))}<select name="agent">${agentOptions(task.agent)}</select></label>
+        <label>${esc(t('form.priority'))}<select name="priority">${['high', 'normal', 'low']
+          .map((k) => `<option value="${k}" ${k === (task.priority ?? 'normal') ? 'selected' : ''}>${esc(prioLabel(k))}</option>`)
           .join('')}</select></label>
       </div>
-      <input name="dir" placeholder="工作目录（留空用默认）" value="${esc(task.dir ?? '')}" />
-      <label class="check"><input type="checkbox" name="writable" ${task.writable ? 'checked' : ''} />允许改文件</label>
-      <div class="pair"><button class="primary" type="submit">${task.id ? '保存' : '添加'}</button>${
-        task.id ? '<button type="button" data-act="cancel-edit">取消</button>' : ''
+      <input name="dir" placeholder="${esc(t('ph.dir'))}" value="${esc(task.dir ?? '')}" />
+      ${writableField(ctx, task.agent, task.writable)}
+      <div class="pair"><button class="primary" type="submit">${task.id ? esc(t('btn.save')) : esc(t('btn.add'))}</button>${
+        task.id ? `<button type="button" data-act="cancel-edit">${esc(t('btn.cancel'))}</button>` : ''
       }</div>
     </form>`;
 }
@@ -79,25 +100,25 @@ function overviewView(ctx) {
         .filter(([, a]) => a.machine === key)
         .map(([k, a]) => {
           const st = ctx.statusOf(k);
-          return `<div class="ai" title="${esc(a.name)} · ${st.text}${a.off ? ' · 现在用不了' : ''}">
+          return `<div class="ai" title="${esc(a.name)} · ${esc(st.text)}">
             <i class="dot" style="--theme:${a.color};--state:${st.color}"></i>
             <button class="nm" data-act="agent" data-id="${k}">${esc(a.name)}</button>
-            <span class="st" style="--state:${st.color}">${st.text}</span>
+            <span class="st" style="--state:${st.color}">${esc(st.text)}</span>
           </div>`;
         })
         .join('');
       const local = m.local;
-      return `<div class="group ${local ? 'clickable' : ''}" ${local ? `data-act="computer" data-id="${key}"` : ''} title="${local ? '打开这台电脑' : '远程通道还没接'}">
-        <div class="group-head"><b>${esc(m.name)}</b><span>${local ? '可操作' : '远程未接'}</span></div>
+      return `<div class="group ${local ? 'clickable' : ''}" ${local ? `data-act="computer" data-id="${key}"` : ''}>
+        <div class="group-head"><b>${esc(machineName(m))}</b><span>${local ? esc(t('group.local')) : esc(t('group.remote'))}</span></div>
         ${list}
       </div>`;
     })
     .join('');
-  return `<h2>AI 工作现场</h2>${groups}
+  return `<h2>${esc(t('panel.liveTitle'))}</h2>${groups}
     <div class="legend">
-      <span><i style="background:#2fbf8f"></i>工作中</span>
-      <span><i style="background:#98a3b0"></i>空闲</span>
-      <span><i style="background:#f5b301"></i>完成</span>
+      <span><i style="background:#2fbf8f"></i>${esc(t('legend.working'))}</span>
+      <span><i style="background:#98a3b0"></i>${esc(t('legend.idle'))}</span>
+      <span><i style="background:#f5b301"></i>${esc(t('legend.done'))}</span>
     </div>`;
 }
 
@@ -111,16 +132,16 @@ function computerView(ctx) {
     .map(([k, a]) => {
       const st = ctx.statusOf(k);
       const canOpen = m.local && !!a.open && !a.off;
-      return `<div class="ai" title="${esc(a.name)} · ${a.kind === 'app' ? '桌面应用' : '命令行'}${a.off ? ' · 现在用不了' : ''}">
+      return `<div class="ai" title="${esc(a.name)} · ${a.kind === 'app' ? 'app' : 'CLI'}">
         <i class="dot" style="--theme:${a.color};--state:${st.color}"></i>
         <button class="nm" data-act="agent" data-id="${k}">${esc(a.name)}</button>
-        ${canOpen ? `<button class="mini ghost" data-act="open-ui" data-id="${k}">${openLabel(a)}</button>` : ''}
-        <span class="st" style="--state:${st.color}">${st.text}</span>
+        ${canOpen ? `<button class="mini ghost" data-act="open-ui" data-id="${k}">${esc(openLabel(a))}</button>` : ''}
+        <span class="st" style="--state:${st.color}">${esc(st.text)}</span>
       </div>`;
     })
     .join('');
-  return `${back()}<h2>${esc(m.name)}</h2>
-    <p class="sub">${m.place} · ${m.local ? '本机' : '远程未接'}${m.note ? ` · ${esc(m.note)}` : ''}</p>
+  return `${back()}<h2>${esc(machineName(m))}</h2>
+    <p class="sub">${esc(machinePlace(m))} · ${m.local ? esc(t('group.local')) : esc(t('group.remote'))}${machineNote(m) ? ` · ${esc(machineNote(m))}` : ''}</p>
     ${ctx.messages()}${rows}`;
 }
 
@@ -133,78 +154,82 @@ function agentView(ctx) {
   const st = ctx.statusOf(key);
   const canOpen = m.local && !!a.open && !a.off;
   const canDispatch = m.local && !!a.dispatch && !a.off;
-  const mine = ctx.control.tasks.filter((t) => t.agent === key);
-  const running = mine.find((t) => t.running);
-  const latest = running ?? mine.find((t) => lastRun(t));
+  const mine = ctx.control.tasks.filter((tk) => tk.agent === key);
+  const running = mine.find((tk) => tk.running);
+  const latest = running ?? mine.find((tk) => lastRun(tk));
   const log = running ? tail(ctx.control.logs[running.id] ?? '', 3000) : latest ? tail(lastRun(latest)?.output ?? '', 4000) : '';
 
   let why = '';
-  if (a.off) why = a.off;
-  else if (!m.local) why = '远程通道还没接';
-  else if (!canDispatch) why = '只能打开界面';
+  if (a.off) why = t('note.off');
+  else if (!m.local) why = t('note.remote');
+  else if (!canDispatch) why = t('note.uiOnly');
 
   return `${back()}
     <h2><i class="avatar" style="--theme:${a.color}"></i>${esc(a.name)}</h2>
-    <p class="sub">${esc(m.name)} · ${m.place} · ${a.kind === 'app' ? '应用' : 'CLI'}</p>
-    <p class="status" style="--state:${st.color}">● ${st.text}${a.dispatch && !a.off ? ` · 完成 ${ctx.doneOf(key)}` : ''}</p>
+    <p class="sub">${esc(machineName(m))} · ${esc(machinePlace(m))} · ${a.kind === 'app' ? 'app' : 'CLI'}</p>
+    <p class="status" style="--state:${st.color}">● ${esc(st.text)}${canDispatch ? ` · ${esc(t('h.done'))} ${ctx.doneOf(key)}` : ''}</p>
     ${ctx.messages()}
     ${why ? note(why) : ''}
-    ${canOpen ? `<button class="wide" data-act="open-ui" data-id="${key}">${openLabel(a)}</button>` : ''}
-    ${canDispatch ? `<h3>派任务</h3>
+    ${canOpen ? `<button class="wide" data-act="open-ui" data-id="${key}">${esc(openLabel(a))}</button>` : ''}
+    ${canDispatch ? `<h3>${esc(t('h.dispatch'))}</h3>
       <form class="stack" data-form="quick" data-agent="${key}">
-        <textarea name="prompt" rows="3" placeholder="要它做什么？" required></textarea>
-        <input name="dir" placeholder="工作目录（留空用默认）" />
-        <label class="check"><input type="checkbox" name="writable" />允许改文件</label>
-        <button class="primary" type="submit">派发</button>
+        <textarea name="prompt" rows="3" placeholder="${esc(t('ph.prompt'))}" required></textarea>
+        <input name="dir" placeholder="${esc(t('ph.dir'))}" />
+        ${writableField(ctx, key, false)}
+        <button class="primary" type="submit">${esc(t('btn.dispatch'))}</button>
       </form>` : ''}
-    ${log ? `<h3>${running ? '执行中' : '上次输出'}</h3><pre class="log" ${running ? `data-log-for="${running.id}"` : ''}>${esc(log)}</pre>` : ''}`;
+    ${log ? `<h3>${running ? esc(t('h.running')) : esc(t('h.lastOutput'))}</h3><pre class="log" ${running ? `data-log-for="${running.id}"` : ''}>${esc(log)}</pre>` : ''}`;
 }
 
 // ------------------------------------------------------------ 任务看板
-function taskCard(ctx, t) {
-  const st = taskStatus(t);
-  const agent = AGENTS[t.agent];
-  const open = ctx.view.openLog === t.id;
-  const output = t.running ? tail(ctx.control.logs[t.id] ?? '', 1600) : tail(lastRun(t)?.output ?? '', 4000);
-  // 没有标题就用正文开头当标题，避免只显示一个数字
-  const title = t.title || t.prompt.slice(0, 20) || '未命名任务';
-  return `<div class="task ${t.running ? 'running' : ''}">
+function taskCard(ctx, task) {
+  const st = taskStatus(task);
+  const agent = AGENTS[task.agent];
+  const open = ctx.view.openLog === task.id;
+  const output = task.running ? tail(ctx.control.logs[task.id] ?? '', 1600) : tail(lastRun(task)?.output ?? '', 4000);
+  const title = task.title || task.prompt.slice(0, 20) || t('task.untitled');
+  return `<div class="task ${task.running ? 'running' : ''}">
     <div class="task-head">
-      <span class="prio p-${esc(t.priority ?? 'normal')}">${PRIORITY[t.priority ?? 'normal']}</span>
-      <b title="${esc(t.title || t.prompt)}">${esc(title)}</b>
-      <em style="--state:${st.color}">${st.text}</em>
+      <span class="prio p-${esc(task.priority ?? 'normal')}">${esc(prioLabel(task.priority))}</span>
+      <b title="${esc(task.title || task.prompt)}">${esc(title)}</b>
+      <em style="--state:${st.color}">${esc(st.text)}</em>
     </div>
-    <div class="task-body" title="${esc(t.prompt)}">${esc(t.prompt)}</div>
-    <label class="task-assign"><select data-assign data-id="${t.id}" title="改派给谁">${agentOptions(t.agent)}</select></label>
+    <div class="task-body" title="${esc(task.prompt)}">${esc(task.prompt)}</div>
+    <label class="task-assign"><select data-assign data-id="${task.id}" title="${esc(t('task.reassign'))}">${agentOptions(task.agent)}</select></label>
     <div class="task-row">
       ${
-        t.running
-          ? `<button class="mini" data-act="stop" data-id="${t.id}">停止</button>`
+        task.running
+          ? `<button class="mini" data-act="stop" data-id="${task.id}">${esc(t('btn.stop'))}</button>`
           : agent?.dispatch && !agent.off
-            ? `<button class="mini primary" data-act="dispatch" data-id="${t.id}">执行</button>`
+            ? `<button class="mini primary" data-act="dispatch" data-id="${task.id}">${esc(t('btn.run'))}</button>`
             : ''
       }
-      ${output ? `<button class="mini ghost" data-act="toggle-log" data-id="${t.id}" title="查看输出">${open ? '收起' : '输出'}</button>` : ''}
-      <button class="mini ghost" data-act="edit" data-id="${t.id}" title="编辑任务">改</button>
-      <button class="mini ghost" data-act="up" data-id="${t.id}" title="上移">↑</button>
-      <button class="mini ghost" data-act="down" data-id="${t.id}" title="下移">↓</button>
-      <button class="mini ghost" data-act="delete" data-id="${t.id}" title="删除">✕</button>
+      ${output ? `<button class="mini ghost" data-act="toggle-log" data-id="${task.id}" title="${esc(t('btn.output'))}">${open ? esc(t('btn.collapse')) : esc(t('btn.output'))}</button>` : ''}
+      <button class="mini ghost" data-act="edit" data-id="${task.id}" title="${esc(t('btn.edit'))}">${esc(t('btn.edit'))}</button>
+      <button class="mini ghost" data-act="up" data-id="${task.id}" title="↑">↑</button>
+      <button class="mini ghost" data-act="down" data-id="${task.id}" title="↓">↓</button>
+      <button class="mini ghost" data-act="delete" data-id="${task.id}" title="✕">✕</button>
     </div>
-    ${(open || t.running) && output ? `<pre class="log" ${t.running ? `data-log-for="${t.id}"` : ''}>${esc(output)}</pre>` : ''}
+    ${(open || task.running) && output ? `<pre class="log" ${task.running ? `data-log-for="${task.id}"` : ''}>${esc(output)}</pre>` : ''}
   </div>`;
 }
 
 function tasksView(ctx) {
   const { tasks, available } = ctx.control;
   const editing = ctx.view.editing;
-  const sorted = tasks
-    .map((t, i) => [t, i])
-    .sort((a, b) => RANK[a[0].priority ?? 'normal'] - RANK[b[0].priority ?? 'normal'] || a[1] - b[1])
-    .map(([t]) => t);
-  return `${back()}<h2>任务看板</h2>
+  const sorted = [...tasks].sort(
+    (a, b) => RANK[a.priority ?? 'normal'] - RANK[b.priority ?? 'normal'] || (a.order ?? 0) - (b.order ?? 0),
+  );
+  return `${back()}<h2>${esc(t('tip.tasks'))}</h2>
     ${ctx.messages()}
-    ${!available ? note('控制服务没启动，只能看') : editing ? taskForm(editing === 'new' ? {} : (tasks.find((t) => t.id === editing) ?? {})) : '<button class="wide" data-act="new">＋ 新建任务</button>'}
-    ${sorted.length ? sorted.map((t) => taskCard(ctx, t)).join('') : available ? '<p class="sub">还没有任务</p>' : ''}`;
+    ${
+      !available
+        ? note(t('tasks.serverDown'))
+        : editing
+          ? taskForm(ctx, editing === 'new' ? {} : (tasks.find((tk) => tk.id === editing) ?? {}))
+          : `<button class="wide" data-act="new">${esc(t('btn.newTask'))}</button>`
+    }
+    ${sorted.length ? sorted.map((tk) => taskCard(ctx, tk)).join('') : available ? `<p class="sub">${esc(t('tasks.none'))}</p>` : ''}`;
 }
 
 // ------------------------------------------------------------ 入口
@@ -232,7 +257,7 @@ function wire(el, ctx) {
     else if (act === 'new') A.edit('new');
     else if (act === 'cancel-edit') A.edit(null);
     else if (act === 'toggle-log') A.toggleLog(id);
-    else if (act === 'delete' && window.confirm('删除这个任务？')) A.remove(id);
+    else if (act === 'delete' && window.confirm(t('task.confirmDelete'))) A.remove(id);
   };
   el.onchange = (e) => {
     const select = e.target.closest('select[data-assign]');
