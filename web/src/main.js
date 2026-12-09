@@ -189,7 +189,8 @@ class Agent {
     // 本机的 AI 状态跟着真实任务走；家里电脑上的还没接通道，只能演示
     this.mode = MACHINES[this.cfg.machine]?.local ? 'real' : 'sim';
     this.tip = root.getObjectByName(`${this.key}_Tip`)?.material;
-    const isMine = (n) => n.startsWith(`Bot_${this.key}.`) || n.startsWith(`${this.key}_`);
+    // 只认自己名下的轨道：按下划线前的整段精确比较，不然 mac1 会撞上 mac10
+    const isMine = (n) => n.startsWith(`Bot_${this.key}.`) || (n.includes('_') && n.slice(0, n.indexOf('_')) === this.key);
     this.actions = {};
     for (const [state, [f0, f1]] of Object.entries(SEGMENTS)) {
       this.actions[state] = mixer.clipAction(

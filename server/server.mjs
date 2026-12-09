@@ -28,6 +28,11 @@ class HttpError extends Error {
 }
 const tail = (text, n) => (text.length > n ? `…（前面的省略）\n${text.slice(-n)}` : text);
 
+// CLI 输出里的 ANSI 颜色/光标控制串在 <pre> 里是乱码，统一剥掉；不带回车的 \r（进度条刷屏）也去掉
+// eslint-disable-next-line no-control-regex
+const ANSI_RE = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g;
+const cleanOutput = (text) => text.replace(ANSI_RE, '').replace(/\r(?!\n)/g, '');
+
 // ------------------------------------------------------------ 令牌
 fs.mkdirSync(DATA, { recursive: true });
 const TOKEN_FILE = path.join(DATA, 'token.txt');
@@ -101,7 +106,7 @@ function dispatchTask(id) {
     dir,
     writable: !!task.writable,
     onOutput: (text) => {
-      run.output = (run.output + text).slice(-MAX_OUTPUT);
+      run.output = (run.output + cleanOutput(text)).slice(-MAX_OUTPUT);
       run.dirty = true;
     },
   });
@@ -220,6 +225,12 @@ const server = http.createServer(async (req, res) => {
       case '/api/task':
         return send(res, 200, { task: saveTask(body.task) });
       case '/api/task/delete': {
+        // 运行中的任务先停掉再删，不然子进程会变成没人管的孤儿
+        const run = [...runs.values()].find((r) => r.taskId === body.id);
+        if (run) {
+          killRun(run.proc);
+          finishRun(run, 'failed', '随任务删除而终止');
+        }
         const i = tasks.findIndex((t) => t.id === body.id);
         if (i >= 0) tasks.splice(i, 1);
         saveTasks();

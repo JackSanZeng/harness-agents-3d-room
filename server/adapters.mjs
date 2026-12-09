@@ -2,6 +2,7 @@
 // 启动器一律解析成「可执行文件 + 参数」再直接调用，不经过 cmd 的转义，
 // 这样中文、引号、换行都能原样传给 AI。
 import { spawn } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -100,10 +101,16 @@ export function startRun({ dispatch, prompt, dir, writable, onOutput }) {
       throw new Error(`不认识的任务执行方式：${dispatch}`);
   }
   const proc = spawn(tool.file, args, { cwd, env: baseEnv, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-  const feed = (chunk) => onOutput(chunk.toString('utf8'));
+  // 按 chunk 直接 toString 会把跨 chunk 的多字节汉字切成乱码，用 StringDecoder 攒着解码
+  const decoder = new StringDecoder('utf8');
+  const feed = (chunk) => onOutput(decoder.write(chunk));
   proc.stdout.on('data', feed);
   proc.stderr.on('data', feed);
   proc.stdin.end(stdin);
+  proc.on('close', () => {
+    const rest = decoder.end();
+    if (rest) onOutput(rest);
+  });
   return proc;
 }
 
