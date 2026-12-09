@@ -1,130 +1,146 @@
-# AI 之家（Agents House）
+# AI House · AI 之家
 
-一栋三维小房子，16 个 AI coding agent（Claude Code、Codex、ZCode、Antigravity、OpenClaw、Hermes、Pi CLI……）在里面各就各位地干活。
+<p align="center">
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/blender-5.3-orange.svg" alt="Blender 5.3" />
+  <img src="https://img.shields.io/badge/three.js-r187-blue.svg" alt="Three.js" />
+  <img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg" alt="Node >= 18" />
+</p>
 
-![网页实机演示](docs/demo.gif)
+<p align="center">
+  <img src="docs/demo.gif" width="820" alt="AI House live demo" />
+</p>
 
-*网页实机演示：机器人各就各位干活，状态、名牌、大屏实时变化。*
+**AI House** is a tiny 3D house where 16 AI coding agents — Claude Code, Codex, ZCode, Antigravity, OpenClaw, Hermes, Pi CLI — sit at their desks, typing away.
+Everything is procedural: one Python script builds the house, the furniture, the robots and their animations in Blender, exports glTF for a Three.js web viewer, and even renders a trailer. A small Node.js service turns the page into a real control panel: click a robot and dispatch an actual coding task.
 
-同一套 Blender 脚本产出两条线，用来对比效果：
+一个业余玩具项目：把 16 个 AI coding agent 塞进一栋三维小房子里。Blender 参数化建模，Three.js 实时渲染，Node 控制服务负责把任务真正派下去。
 
-- **视频**（路线一）：Blender 直接渲染 MP4，只能看，不能交互
-- **网页**（路线二）：导出 glb，Three.js 实时播放，能旋转、点击、派任务——接上本机控制服务后，点机器人是真的能把任务派出去的
+[English](#features) · [中文](#中文说明)
 
-## 效果预览
+## Features
+
+- 🏠 **Procedural house** — floor plan, walls, doors, windows, furniture and three workstations, all generated headlessly by [`blender/build_house.py`](blender/build_house.py)
+- 🤖 **16 robots, 3 moods** — idle / typing / celebrate animations baked from a single pose function, exported as glTF and looped per-agent on the web
+- 🌐 **Interactive viewer** — orbit / zoom, room fly-to buttons, cutaway mode where walls facing the camera fade out, CSS2D name tags, live dashboard drawn on a canvas texture
+- 🖱️ **Click to command** — click a desk or a robot: open the agent's own UI, or dispatch a real task that runs its CLI headlessly (`claude -p`, `codex exec`, `pi --print`, `hermes -z`, `openclaw agent`) with streaming output back into the page
+- 📋 **Task board** — create / reassign / reorder / stop tasks, per-agent read-only-by-default sandbox and working directory
+- 🎬 **One pipeline, two outputs** — the same build renders an MP4 trailer and publishes the interactive page
+
+## Screenshots
 
 | | |
 |---|---|
-| ![剖切视图](renders/02_cutaway_sw.png) | ![户型俯视](renders/01_plan_top.png) |
-| 剖切视图（Blender 渲染） | 户型俯视 |
-| ![工位近景](docs/shot-study.png) | ![完整房屋](docs/shot-full.png) |
-| 工位近景（网页） | 完整房屋模式，朝镜头的墙自动变透明 |
-| ![机器人面板](docs/shot-agent.png) | ![任务看板](docs/shot-tasks.png) |
-| 点机器人：打开界面 / 派任务 | 任务看板：改派、优先级、实时输出 |
+| ![Cutaway](renders/02_cutaway_sw.png) | ![Floor plan](renders/01_plan_top.png) |
+| Cutaway (Blender render) | Floor plan |
+| ![Workstations](docs/shot-study.png) | ![Full house](docs/shot-full.png) |
+| Agent workstations | Full house mode — walls facing the camera fade away |
+| ![Agent panel](docs/shot-agent.png) | ![Task board](docs/shot-tasks.png) |
+| Agent panel — open UI or dispatch | Task board with live output |
 
-视频在 `video/ai-house-blender.mp4`（12 秒，1080p），8 帧拼图见 `video/contact-sheet.png`。
+The Blender-rendered trailer lives at `video/ai-house-blender.mp4` (12s, 1080p), with a contact sheet at `video/contact-sheet.png`.
 
-## 怎么用
-
-双击 **`start-control.cmd`**：装依赖（首次）→ 构建网页 → 启动控制服务 → 自动打开浏览器。
-关掉那个黑色命令行窗口，服务就停了。
-
-网址里带一串令牌（`?k=...`），浏览器会记住它。**这个网址不要发给别人**：它等于“允许通过这个网页在这台电脑上打开 AI 应用、执行任务”。
-
-网页地址：`http://127.0.0.1:8787/`
-
-### 交互入口
-
-| 点哪里 | 会发生什么 |
-|---|---|
-| 电脑（桌子、电脑本体） | 打开这台电脑的面板：上面的 AI、状态、「打开界面」按钮 |
-| AI 机器人 | 打开操作面板：打开它自己的界面，或直接派任务 |
-| 总览大屏 | 任务看板：新建、改派、优先级、排序、删除、执行、停止 |
-
-顶部栏：三个常用视角按钮，其余房间收在「房间」下拉框；右边三个图标按钮是任务看板、剖切/完整房屋、标签开关。
-
-### 场景里的三台电脑
-
-| 电脑 | 能操作吗 |
-|---|---|
-| 两台演示机 | 不能。远程通道还没接，机器人自己随机表演 |
-| 本机那台 | 能。它就是运行这个网页的电脑，8 个 agent 都可以真的派任务 |
-
-### 本机 8 个 AI（默认配置，可在 `web/shared/agents.mjs` 里改）
-
-| AI | 打开界面 | 派任务（无界面执行） |
-|---|---|---|
-| Codex | `codex app` | `codex exec` |
-| ZCode | `zcode://` 唤起 | 无命令行入口，只能打开界面 |
-| Antigravity | `antigravity://` 唤起 | 同上 |
-| OpenClaw | `openclaw dashboard` | `openclaw agent` |
-| Hermes | 新开终端窗口 | `hermes -z` |
-| Pi CLI | 新开终端窗口 | `pi --print` |
-| Claude Code / Claude CLI | — | 默认标为「不可用」，想启用删掉配置里的 `off` 字段 |
-
-派任务默认**只读**；勾上「允许改文件」它才能写。工作目录留空时，每个 AI 在 `用户目录\AI任务\` 下有自己的一间。
-
-## 目录
+## How it works
 
 ```
-start-control.cmd        一键启动：装依赖、构建网页、起服务、开浏览器
-blender/build_house.py   生成脚本：户型、家具、机器人、动作、导出、渲染
-blender/preview_bots.py  只渲机器人近景，检查形象用
-server/server.mjs        控制服务：任务存储、派发、打开 AI 界面
-server/adapters.mjs      每个 AI 怎么启动、怎么执行任务
-server/selftest.mjs      自检：确认各 AI 的启动器都能解析（--launch 再测开终端）
-server/apitest.ps1       接口测试：访问限制、派一个真实任务
-web/shared/agents.mjs    电脑和 AI 的清单（网页和服务共用这一份）
-web/src/main.js          三维场景、镜头、标签、拾取
-web/src/panels.js        右侧面板：总览 / 电脑 / AI 操作 / 任务看板
-web/src/api.js           和控制服务通信
-docs/                    README 用的截图
-tools/glb_info.py        查看导出的 glb 里有什么
-ENVIRONMENT.md           开发机的环境备忘（路径陷阱、已知问题）
+build_house.py ──► house-full.glb / house-cut.glb / bots.glb (+ animations)
+      │                                   │
+      ├──► renders /  MP4 trailer         ▼
+      │                            Vite + Three.js web app
+      └──► .blend files               ▲ state via SSE
+                                      │
+                            Node control server (127.0.0.1)
+                                      ├── task store (JSON file)
+                                      ├── spawn agent CLI headlessly
+                                      └── token auth
 ```
 
-运行时数据在 `server/data/`（令牌、任务记录），已列入 `.gitignore`，不进仓库。
+## Quick Start
 
-## 重新生成
-
-在本目录打开命令行：
+> Tested on Windows 11 + Blender 5.3 + Node 22. Blender must run with `--gpu-backend opengl` on machines where the Vulkan backend crashes.
 
 ```bat
-:: 下面假定 Blender 装在 D:\Programs\Blender、Node 在 D:\program files\nodejs；
-:: 换成你自己的路径（或把两者加入 PATH 后直接写 blender / node）。
-set PATH=D:\program files\nodejs;%PATH%
-
-:: 1. 重建模型：两个 .blend、两张渲染图、三份网页模型
-"D:\Programs\Blender\blender.exe" --gpu-backend opengl -b --factory-startup --python blender\build_house.py -- --view all --save ai-house.blend --save-cut ai-house-cutaway.blend --glb-dir web/public/models
-
-:: 2. 网页：构建
-cd web && npm run build && cd ..
-
-:: 3. 视频：渲染 288 帧，再合成
-"D:\Programs\Blender\blender.exe" --gpu-backend opengl -b --factory-startup --python blender\build_house.py -- --video video
-ffmpeg -framerate 24 -i video\frames\%04d.png -c:v libx264 -pix_fmt yuv420p -crf 18 video\ai-house-blender.mp4
+git clone https://github.com/JackSanZeng/harness-agents-3d-room.git
+cd harness-agents-3d-room
+start-control.cmd
 ```
 
-`--gpu-backend opengl` 不能省：Blender 5.3 默认的 Vulkan 后端在部分机器上一渲染就崩。
-只渲几帧检查镜头：把第 3 步换成 `--video video --frames 1,144,288`。
+That's it. The script installs web dependencies on first run, builds the page, starts the control server and opens your browser at `http://127.0.0.1:8787/`.
 
-## 改内容
+Requirements:
 
-| 想改什么 | 改哪里 |
-|---|---|
-| 户型尺寸、门窗位置、家具 | `blender/build_house.py` 顶部的「户型」一段和 `furniture()` |
-| 哪些 AI、在哪台电脑上、主题色、能不能用 | `web/shared/agents.mjs`（Blender 脚本里的 `AGENTS` 同步改名字和颜色） |
-| 机器人的动作 | `blender/build_house.py` 里的 `bot_pose()` |
-| 镜头运动 | `blender/build_house.py` 里的 `animate_camera()` |
-| 某个 AI 怎么启动、怎么执行任务 | `server/adapters.mjs` |
+| Tool | Used for | Notes |
+|---|---|---|
+| [Blender](https://www.blender.org/) ≥ 5.3 | building the house, rendering | only needed to regenerate assets |
+| [Node.js](https://nodejs.org/) ≥ 18 | web build + control server | required |
+| AI CLIs (`claude` / `codex` / `pi` / `hermes` / `openclaw`) | dispatching real tasks | optional — without them the robots just demo |
 
-## 部署到网上
+The server binds to `127.0.0.1` only and prints an access token at startup (`?k=...`); every API call requires it.
 
-`web/dist/` 是纯静态文件，上传到任意静态空间即可（GitHub Pages、Vercel、OSS、自己的服务器）。
-静态部署后没有控制服务，只能看不能操作；要保留操作能力，让控制服务跑在你能访问到的机器上，**别把令牌放进公开网址**。
+## Configuration
 
-## 已知限制
+All agents and machines live in one file: [`web/shared/agents.mjs`](web/shared/agents.mjs), shared by the web app and the server.
 
-- 场景布局是演示用的虚构户型，不是真实比例
-- 两台演示机上的机器人是随机表演；本机 AI 的状态跟着真实任务走
-- 视频还是早期版本渲染的（工位机器人数量比现在少），重渲约 6 分钟，建议内存宽裕时单独跑
+```js
+hp1: { name: 'Codex', machine: 'hp', color: '#10A37F',
+       kind: 'app', open: 'codex', dispatch: 'codex' },
+```
+
+- `open` — how to bring up the agent's own UI (`codex app`, a `protocol:` URL, or a new terminal)
+- `dispatch` — which adapter in [`server/adapters.mjs`](server/adapters.mjs) runs tasks headlessly (`null` = UI only)
+- `off` — mark an agent as unavailable
+
+Add a machine or an agent, rebuild the scene, and a new robot takes its seat.
+
+## Regenerating assets
+
+```bat
+set PATH=D:\program files\nodejs;%PATH%
+
+:: 1. rebuild the house: .blend files, renders and the three web models
+"D:\Programs\Blender\blender.exe" --gpu-backend opengl -b --factory-startup --python blender\build_house.py -- --view all --save ai-house.blend --save-cut ai-house-cutaway.blend --glb-dir web\public\models
+
+:: 2. rebuild the web app
+cd web && npm run build && cd ..
+
+:: 3. render the 12s trailer (288 frames) and encode it
+"D:\Programs\Blender\blender.exe" --gpu-backend opengl -b --factory-startup --python blender\build_house.py -- --video video
+ffmpeg -framerate 24 -i video\frames\%%04d.png -c:v libx264 -pix_fmt yuv420p -crf 18 video\ai-house-blender.mp4
+```
+
+## Roadmap
+
+- [ ] Remote machines — drive the two off-site computers through ToDesk's MCP bridge
+- [ ] Real agent status — read live sessions instead of simulated idle/typing
+- [ ] More rooms — garage server rack, garden…
+- [ ] Re-render the trailer with the current 16-robot scene
+
+## Contributing
+
+Issues and PRs welcome. For big changes (new adapters, scene layout) please open an issue first.
+
+## License
+
+[MIT](LICENSE) © 2026 JackSanZeng
+
+---
+
+## 中文说明
+
+一栋三维小房子，16 个 AI coding agent 在里面各就各位地干活。业余玩具项目，Blender 参数化建模 + Three.js + 一个小 Node 服务。
+
+**快速开始**：装好 [Blender ≥ 5.3](https://www.blender.org/) 和 [Node ≥ 18](https://nodejs.org/)，然后：
+
+```bat
+start-control.cmd
+```
+
+首次运行会装依赖、构建网页，然后启动控制服务并打开浏览器。点机器人可以打开它的界面，或直接给它派任务——任务由本机控制服务以无界面方式真实执行（默认只读沙箱），输出实时流回页面。
+
+**交互**：点电脑看它上面的 AI；点机器人进操作面板；点大屏进任务看板（新建 / 改派 / 优先级 / 停止）。顶部按钮切换视角、剖切视图和标签。
+
+**改配置**：[`web/shared/agents.mjs`](web/shared/agents.mjs) 一份清单管所有电脑和 agent；每个 agent 怎么启动、怎么无界面执行写在 [`server/adapters.mjs`](server/adapters.mjs)。改动后重新构建即可。
+
+**重新生成场景**：见上文 *Regenerating assets*，一条脚本出 `.blend`、渲染图、glb 和 MP4。
+
+**已知限制**：另外两台电脑目前是演示模式（机器人随机表演）；渲染的视频还是旧场景；GIF 演示约 8MB，首次加载稍慢。
