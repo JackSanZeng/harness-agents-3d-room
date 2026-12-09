@@ -1,7 +1,7 @@
 # AI House · AI 之家
 
 <p align="left">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue.svg" alt="License: Apache 2.0" /></a>
   <img src="https://img.shields.io/badge/blender-5.3-orange.svg" alt="Blender 5.3" />
   <img src="https://img.shields.io/badge/three.js-r187-blue.svg" alt="Three.js" />
   <img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg" alt="Node >= 18" />
@@ -24,8 +24,6 @@ English · [中文](README.zh-CN.md)
 
 **AI House** is a tiny 3D house where 16 AI coding agents — Claude Code, Codex, ZCode, Antigravity, OpenClaw, Hermes, Pi CLI — sit at their desks, typing away.
 Everything is procedural: one Python script builds the house, the furniture, the robots and their animations in Blender, exports glTF for a Three.js web viewer, and even renders a trailer. A small Node.js service turns the page into a real control panel: click a robot and dispatch an actual coding task.
-
-一个业余玩具项目：把 16 个 AI coding agent 塞进一栋三维小房子里。Blender 参数化建模，Three.js 实时渲染，Node 控制服务负责把任务真正派下去。中文文档见 [README.zh-CN.md](README.zh-CN.md)。
 
 ## Features
 
@@ -130,4 +128,4 @@ Issues and PRs welcome. For big changes (new adapters, scene layout) please open
 
 ## License
 
-[MIT](LICENSE) © 2026 JackSanZeng
+Licensed under the [Apache License 2.0](LICENSE).

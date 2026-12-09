@@ -1,7 +1,7 @@
 # AI 之家 · AI House
 
 <p align="left">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue.svg" alt="License: Apache 2.0" /></a>
   <img src="https://img.shields.io/badge/blender-5.3-orange.svg" alt="Blender 5.3" />
   <img src="https://img.shields.io/badge/three.js-r187-blue.svg" alt="Three.js" />
   <img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg" alt="Node >= 18" />
@@ -130,4 +130,4 @@ ffmpeg -framerate 24 -i video\frames\%%04d.png -c:v libx264 -pix_fmt yuv420p -cr
 
 ## 许可
 
-[MIT](LICENSE) © 2026 JackSanZeng
+基于 [Apache License 2.0](LICENSE) 协议开源。
